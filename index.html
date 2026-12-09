@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>三人斗地主 · WebRTC 联机版</title>
   <link rel="stylesheet" href="css/style.css" />
   <!-- PeerJS for lightweight WebRTC signaling (ICE/TURN configurable in js/config.js) -->
@@ -13,51 +13,56 @@
     <!-- ==================== 顶部状态栏 ==================== -->
     <header class="top-bar">
       <div class="top-left">
-        <span class="brand">🃏 三人斗地主</span>
+        <div class="brand">
+          <span class="brand-icon">♠</span>
+          <span class="brand-text">三人斗地主</span>
+        </div>
         <button id="btn-room-badge" class="room-badge hidden" title="点击复制邀请链接">
-          房间: <strong id="room-code-display">----</strong> 📋
+          <span class="room-dot"></span>
+          <span>房间 <strong id="room-code-display">----</strong></span>
+          <span class="copy-tag">复制</span>
         </button>
-      </div>
-
-      <div class="top-center">
-        <div id="bottom-cards-container" class="bottom-cards hidden">
-          <div class="bottom-cards-label">底牌</div>
-          <div id="bottom-cards" class="bottom-cards-row"></div>
-        </div>
-        <div id="score-info" class="score-info hidden">
-          <span>底分 <strong id="base-score">0</strong></span>
-          <span>倍数 <strong id="multiplier">1</strong>x</span>
-        </div>
       </div>
 
       <div class="top-right">
         <span id="ice-status-badge" class="ice-badge" title="WebRTC 连接 / TURN 状态">ICE: 就绪</span>
-        <button id="btn-turn-settings" class="icon-btn" title="配置 TURN / STUN 服务器">⚙️ TURN</button>
-        <button id="btn-sound" class="icon-btn" title="音效开关">🔊</button>
+        <button id="btn-turn-settings" class="icon-btn" title="配置 TURN / STUN 服务器">⚙️ <span class="btn-label">TURN</span></button>
+        <button id="btn-sound" class="icon-btn icon-only" title="音效开关">🔊</button>
         <button id="btn-leave" class="icon-btn danger hidden" title="退出房间">退出</button>
       </div>
     </header>
 
     <!-- ==================== 大厅界面 ==================== -->
     <main id="lobby-view" class="lobby-view">
+      <div class="lobby-ambient"></div>
       <div class="lobby-card">
+        <div class="lobby-emblem" aria-hidden="true">
+          <div class="emblem-card c1"><span>A</span><span>♠</span></div>
+          <div class="emblem-card c2 red"><span>2</span><span>♥</span></div>
+          <div class="emblem-card c3 joker"><span>王</span><span>👑</span></div>
+        </div>
+
         <h1>三人斗地主</h1>
-        <p class="subtitle">WebRTC P2P 实时联机 · 支持自定义 TURN 服务器与人机补位</p>
+        <p class="subtitle">WebRTC P2P 实时联机 · 支持 TURN 穿透与智能人机补位</p>
 
         <div class="form-group">
-          <label for="input-nickname">你的昵称</label>
-          <input id="input-nickname" type="text" maxlength="12" placeholder="输入昵称（例如：赌神高进）" />
+          <label for="input-nickname">玩家昵称</label>
+          <input id="input-nickname" type="text" maxlength="12" placeholder="输入你的昵称（例如：赌神高进）" />
         </div>
 
         <div class="lobby-actions">
-          <button id="btn-create-room" class="btn primary large">创建联机房间</button>
-          <button id="btn-solo-ai" class="btn secondary large">单机人机练手</button>
+          <button id="btn-create-room" class="btn primary large">
+            <span>创建联机房间</span>
+          </button>
+          <button id="btn-solo-ai" class="btn secondary large">
+            <span>单机人机练手</span>
+          </button>
         </div>
 
-        <div class="divider"><span>或加入好友房间</span></div>
+        <div class="divider"><span>或者输入房间号加入好友</span></div>
 
         <div class="join-row">
-          <input id="input-room-code" type="text" maxlength="16" placeholder="输入房间号（如 DDZ-1234）" />
+          <input id="input-room-code" type="text" maxlength="16" placeholder="例如 DDZ-1234" />
           <button id="btn-join-room" class="btn accent">加入房间</button>
         </div>
 
@@ -67,56 +72,89 @@
 
     <!-- ==================== 牌桌界面 ==================== -->
     <main id="table-view" class="table-view hidden">
+      <!-- 牌桌绒布装饰线与水印 -->
+      <div class="table-decor" aria-hidden="true">
+        <div class="table-ring"></div>
+        <div class="table-watermark">DOU DIZHU</div>
+      </div>
+
+      <!-- 顶部中央牌局信息条（底牌 + 底分/倍数） -->
+      <div class="table-hud">
+        <div id="bottom-cards-container" class="bottom-cards hidden">
+          <span class="bottom-cards-label">底牌</span>
+          <div id="bottom-cards" class="bottom-cards-row"></div>
+        </div>
+        <div id="score-info" class="score-info hidden">
+          <div class="score-pill">底分 <strong id="base-score">0</strong></div>
+          <div class="score-pill gold">倍数 <strong id="multiplier">1</strong>×</div>
+        </div>
+      </div>
+
       <!-- 等待开局 / 座位面板 -->
       <div id="waiting-overlay" class="waiting-overlay hidden">
         <div class="waiting-card">
-          <h2>等待玩家入座</h2>
-          <p class="waiting-tip">
-            房间号：<strong id="waiting-room-code">----</strong>
-            <button id="btn-copy-invite" class="btn small accent">复制邀请链接</button>
-          </p>
+          <div class="waiting-header">
+            <h2>等待牌友入座</h2>
+            <p class="waiting-sub">凑齐 3 位玩家或用 AI 补位即可开局</p>
+          </div>
+          <div class="waiting-invite-box">
+            <div>
+              <div class="invite-label">房间号</div>
+              <strong id="waiting-room-code" class="invite-code">----</strong>
+            </div>
+            <button id="btn-copy-invite" class="btn accent small">复制邀请链接</button>
+          </div>
           <div id="seat-list" class="seat-list"></div>
           <div id="host-controls" class="host-controls hidden">
             <button id="btn-fill-ai" class="btn secondary">用 AI 补齐空位</button>
             <button id="btn-start-game" class="btn primary" disabled>开始游戏</button>
           </div>
-          <p id="guest-waiting-msg" class="guest-waiting-msg hidden">等待房主开始游戏...</p>
+          <p id="guest-waiting-msg" class="guest-waiting-msg hidden">已入座，正在等待房主开始游戏...</p>
         </div>
       </div>
 
-      <!-- 左侧玩家 (上家) -->
-      <section class="seat seat-left" id="seat-left">
-        <div class="player-box">
-          <div class="avatar" id="left-avatar">👤</div>
-          <div class="player-meta">
-            <div class="player-name" id="left-name">等待加入</div>
-            <div class="player-tags">
-              <span class="role-tag hidden" id="left-role"></span>
-              <span class="score-tag" id="left-score">0分</span>
+      <!-- 对手区域（上家与下家） -->
+      <div class="opponents-layer">
+        <!-- 左侧玩家 (上家) -->
+        <section class="seat seat-left" id="seat-left">
+          <div class="player-box">
+            <div class="avatar" id="left-avatar">👤</div>
+            <div class="player-meta">
+              <div class="player-name" id="left-name">等待加入</div>
+              <div class="player-tags">
+                <span class="role-tag hidden" id="left-role"></span>
+                <span class="score-tag" id="left-score">0分</span>
+              </div>
+            </div>
+            <div class="card-stack-badge" title="剩余手牌">
+              <span class="mini-deck-icon"></span>
+              <span class="card-count-num" id="left-count">0</span>
             </div>
           </div>
-          <div class="card-count-badge" id="left-count">0</div>
-        </div>
-        <div class="turn-indicator hidden" id="left-turn">思考中...</div>
-        <div class="played-zone left-played" id="left-played"></div>
-      </section>
+          <div class="turn-indicator hidden" id="left-turn">思考中...</div>
+          <div class="played-zone left-played" id="left-played"></div>
+        </section>
 
-      <!-- 右侧玩家 (下家) -->
-      <section class="seat seat-right" id="seat-right">
-        <div class="player-box">
-          <div class="avatar" id="right-avatar">👤</div>
-          <div class="player-meta">
-            <div class="player-name" id="right-name">等待加入</div>
-            <div class="player-tags">
-              <span class="role-tag hidden" id="right-role"></span>
-              <span class="score-tag" id="right-score">0分</span>
+        <!-- 右侧玩家 (下家) -->
+        <section class="seat seat-right" id="seat-right">
+          <div class="player-box">
+            <div class="avatar" id="right-avatar">👤</div>
+            <div class="player-meta">
+              <div class="player-name" id="right-name">等待加入</div>
+              <div class="player-tags">
+                <span class="role-tag hidden" id="right-role"></span>
+                <span class="score-tag" id="right-score">0分</span>
+              </div>
+            </div>
+            <div class="card-stack-badge" title="剩余手牌">
+              <span class="mini-deck-icon"></span>
+              <span class="card-count-num" id="right-count">0</span>
             </div>
           </div>
-          <div class="card-count-badge" id="right-count">0</div>
-        </div>
-        <div class="turn-indicator hidden" id="right-turn">思考中...</div>
-        <div class="played-zone right-played" id="right-played"></div>
-      </section>
+          <div class="turn-indicator hidden" id="right-turn">思考中...</div>
+          <div class="played-zone right-played" id="right-played"></div>
+        </section>
+      </div>
 
       <!-- 桌面中央提示 / 特效 -->
       <div id="center-banner" class="center-banner hidden"></div>
@@ -124,6 +162,9 @@
       <!-- 底部玩家 (自己) -->
       <section class="seat seat-bottom" id="seat-bottom">
         <div class="played-zone self-played" id="self-played"></div>
+
+        <!-- 选牌牌型实时预览 -->
+        <div id="selection-preview" class="selection-preview hidden"></div>
 
         <!-- 叫分控制栏 -->
         <div id="bid-controls" class="action-bar hidden">
@@ -136,15 +177,18 @@
         <!-- 出牌控制栏 -->
         <div id="play-controls" class="action-bar hidden">
           <button id="btn-pass" class="btn secondary">不出</button>
-          <button id="btn-hint" class="btn accent">提示</button>
           <button id="btn-clear" class="btn secondary">重选</button>
+          <button id="btn-hint" class="btn accent">提示</button>
           <button id="btn-play" class="btn primary">出牌</button>
         </div>
 
-        <!-- 自己信息条 -->
+        <!-- 手牌区 -->
+        <div id="self-hand" class="hand-container"></div>
+
+        <!-- 自己信息底栏 -->
         <div class="self-bar">
           <div class="player-box compact">
-            <div class="avatar" id="self-avatar">😎</div>
+            <div class="avatar self-avatar" id="self-avatar">😎</div>
             <div class="player-meta">
               <div class="player-name" id="self-name">我</div>
               <div class="player-tags">
@@ -154,27 +198,25 @@
               </div>
             </div>
           </div>
-          <div class="turn-indicator hidden" id="self-turn">轮到你了!</div>
+          <div class="turn-indicator hidden" id="self-turn">轮到你出牌</div>
           <div class="quick-chat">
             <button class="emote-btn" data-msg="快点吧，我等到花儿都谢了！" title="催促">⏱️</button>
             <button class="emote-btn" data-msg="你的牌打得也太好了！" title="夸赞">👏</button>
             <button class="emote-btn" data-msg="合作愉快！" title="合作">🤝</button>
           </div>
         </div>
-
-        <!-- 手牌区 -->
-        <div id="self-hand" class="hand-container"></div>
       </section>
 
       <!-- 结算弹窗 -->
       <div id="gameover-overlay" class="modal-overlay hidden">
         <div class="modal-card gameover-card">
+          <div id="gameover-badge" class="gameover-badge">🏆</div>
           <h2 id="gameover-title">地主胜利！</h2>
           <p id="gameover-detail" class="gameover-detail"></p>
           <div id="gameover-scores" class="gameover-scores"></div>
-          <div class="modal-actions">
-            <button id="btn-next-round" class="btn primary">再来一局</button>
-            <button id="btn-back-lobby" class="btn secondary">返回大厅</button>
+          <div class="modal-actions center">
+            <button id="btn-next-round" class="btn primary large">再来一局</button>
+            <button id="btn-back-lobby" class="btn secondary large">返回大厅</button>
           </div>
         </div>
       </div>
@@ -183,12 +225,12 @@
     <!-- ==================== TURN / ICE 配置弹窗 ==================== -->
     <div id="turn-modal" class="modal-overlay hidden">
       <div class="modal-card">
-        <h2>WebRTC TURN / ICE 服务器配置</h2>
+        <h2>WebRTC TURN / ICE 配置</h2>
         <p class="modal-desc">
-          在此临时配置 TURN 服务器（保存在本地浏览器），或直接修改仓库中的 <code>js/config.js</code> 以对所有玩家默认生效。
+          已默认内置 Metered.ca TURN 中继服务器。此处仅在需要临时覆盖或测试中继连通性时使用（仅保存在当前浏览器）。
         </p>
         <div class="form-group">
-          <label for="turn-urls">TURN URL（支持多行或逗号分隔，如 turn:host:3478）</label>
+          <label for="turn-urls">自定义 TURN URL（支持多行或逗号分隔）</label>
           <textarea id="turn-urls" rows="2" placeholder="turn:your-turn-server.com:3478&#10;turns:your-turn-server.com:5349"></textarea>
         </div>
         <div class="form-row">
@@ -197,20 +239,20 @@
             <input id="turn-username" type="text" placeholder="可选" />
           </div>
           <div class="form-group">
-            <label for="turn-credential">Credential / Password</label>
+            <label for="turn-credential">Credential</label>
             <input id="turn-credential" type="password" placeholder="可选" />
           </div>
         </div>
         <div class="form-group checkbox-row">
           <label>
             <input id="turn-force-relay" type="checkbox" />
-            仅使用 TURN 中继 (iceTransportPolicy: relay，用于测试 TURN 连通性)
+            强制仅走 TURN 中继 (iceTransportPolicy: relay)
           </label>
         </div>
         <div class="modal-actions">
-          <button id="btn-save-turn" class="btn primary">保存配置</button>
           <button id="btn-reset-turn" class="btn secondary">恢复默认</button>
-          <button id="btn-close-turn" class="btn secondary">关闭</button>
+          <button id="btn-close-turn" class="btn secondary">取消</button>
+          <button id="btn-save-turn" class="btn primary">保存配置</button>
         </div>
       </div>
     </div>
