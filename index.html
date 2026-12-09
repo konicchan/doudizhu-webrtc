@@ -236,13 +236,32 @@
 
           <div class="turn-indicator hidden" id="self-turn">轮到你出牌</div>
 
-          <div class="quick-chat">
-            <button class="emote-btn" data-msg="快点吧，我等到花儿都谢了！" title="催促">⏱️</button>
-            <button class="emote-btn" data-msg="你的牌打得也太好了！" title="夸赞">👏</button>
-            <button class="emote-btn" data-msg="合作愉快！" title="合作">🤝</button>
-          </div>
+          <button id="btn-chat-toggle" class="tool-pill chat-trigger" title="打开牌桌聊天">
+            聊天
+            <span id="chat-unread-dot" class="unread-dot hidden"></span>
+          </button>
         </div>
       </section>
+
+      <!-- 折叠式聊天面板（点击「聊天」按钮呼出） -->
+      <aside id="chat-panel" class="chat-panel hidden" aria-label="牌桌聊天">
+        <div class="chat-header">
+          <span class="chat-title">牌桌聊天</span>
+          <div class="chat-tabs" id="chat-tabs">
+            <button type="button" class="chat-tab active" data-tab="talk">交流</button>
+            <button type="button" class="chat-tab" data-tab="taunt">嘲讽</button>
+          </div>
+          <button id="btn-chat-close" class="chat-close" title="收起">×</button>
+        </div>
+        <div id="chat-messages" class="chat-messages">
+          <div class="chat-empty">还没有消息，发一句活跃下气氛</div>
+        </div>
+        <div id="chat-presets" class="chat-presets"></div>
+        <form id="chat-form" class="chat-input-row" autocomplete="off">
+          <input id="chat-input" type="text" maxlength="60" placeholder="打字发消息..." />
+          <button type="submit" class="btn primary chat-send-btn">发送</button>
+        </form>
+      </aside>
 
       <!-- 结算弹窗 -->
       <div id="gameover-overlay" class="modal-overlay hidden">

@@ -45,6 +45,15 @@ const btnPass = $('btn-pass');
 const selfHandEl = $('self-hand');
 const centerBanner = $('center-banner');
 
+const btnChatToggle = $('btn-chat-toggle');
+const chatUnreadDot = $('chat-unread-dot');
+const chatPanel = $('chat-panel');
+const chatTabsEl = $('chat-tabs');
+const chatMessagesEl = $('chat-messages');
+const chatPresetsEl = $('chat-presets');
+const chatForm = $('chat-form');
+const chatInput = $('chat-input');
+
 const gameoverOverlay = $('gameover-overlay');
 const gameoverEmblem = $('gameover-emblem');
 const gameoverTitle = $('gameover-title');
@@ -60,6 +69,26 @@ const turnForceRelayInput = $('turn-force-relay');
 
 const toastContainer = $('toast-container');
 
+// ==================== 预设消息（纯文字，自然带梗） ====================
+const CHAT_PRESETS = {
+  talk: [
+    '快点出啊，花都谢了',
+    '这把稳了，别慌',
+    '你先走，我垫后',
+    '我牌挺烂的，全靠你了',
+    '给个机会，让我过一张',
+    '配合挺丝滑啊',
+  ],
+  taunt: [
+    '就这？还敢抢地主？',
+    '不会吧不会吧，真要被春天了？',
+    '手里憋着炸弹呢吧，赶紧交了',
+    '给阿姨倒一杯卡布奇诺',
+    '你这牌打得，我奶来都比你强',
+    '别想了，怎么出都是输',
+  ],
+};
+
 // ==================== 运行状态 ====================
 let mode = 'NONE'; // NONE | SOLO | HOST | GUEST
 let mySeat = 0;
@@ -69,6 +98,9 @@ let hintList = [];
 let hintCursor = 0;
 let lastBannerTs = 0;
 
+let activeChatTab = 'talk';
+let chatHistory = [];
+
 // 鼠标与触控滑动多选状态
 let isDraggingCards = false;
 let dragSelectTargetState = true;
@@ -77,7 +109,7 @@ let lastTouchedCardId = null;
 const peerToSeat = new Map();
 
 // ==================== Toast & 特效 ====================
-function showToast(msg, duration = 2600) {
+function showToast(msg, duration = 2800) {
   const el = document.createElement('div');
   el.className = 'toast';
   el.textContent = msg;
@@ -105,6 +137,79 @@ function showBanner(text, isBombFx = false) {
   bannerTimer = setTimeout(() => {
     centerBanner.classList.add('hidden');
   }, 1900);
+}
+
+// ==================== 聊天逻辑 ====================
+function renderChatPresets() {
+  chatPresetsEl.innerHTML = '';
+  const list = CHAT_PRESETS[activeChatTab] || [];
+  for (const text of list) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'preset-chip';
+    chip.textContent = text;
+    chip.addEventListener('click', () => {
+      sendChatText(text);
+      closeChatPanel();
+    });
+    chatPresetsEl.appendChild(chip);
+  }
+}
+
+function renderChatHistory() {
+  chatMessagesEl.innerHTML = '';
+  if (chatHistory.length === 0) {
+    chatMessagesEl.innerHTML = '<div class="chat-empty">还没有消息，发一句活跃下气氛</div>';
+    return;
+  }
+  for (const item of chatHistory) {
+    const row = document.createElement('div');
+    row.className = 'chat-msg-item';
+    row.innerHTML = `<span class="chat-sender">${escapeHtml(item.sender)}:</span>${escapeHtml(item.text)}`;
+    chatMessagesEl.appendChild(row);
+  }
+  chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+}
+
+function receiveChatMessage(sender, text, isFromSelf = false) {
+  const clean = String(text || '').trim().slice(0, 60);
+  if (!clean) return;
+  chatHistory.push({ sender, text: clean });
+  if (chatHistory.length > 50) chatHistory.shift();
+  renderChatHistory();
+  showToast(`${sender}: ${clean}`, 3200);
+
+  if (!isFromSelf && chatPanel.classList.contains('hidden')) {
+    chatUnreadDot.classList.remove('hidden');
+  }
+}
+
+function sendChatText(rawText) {
+  const text = String(rawText || '').trim().slice(0, 60);
+  if (!text) return;
+
+  if (mode === 'GUEST') {
+    net.sendToHost({ type: 'CHAT', text });
+  } else if (mode === 'HOST') {
+    const myName = engine.seats[0]?.name || '房主';
+    receiveChatMessage(myName, text, true);
+    net.broadcast({ type: 'CHAT_MSG', sender: myName, text });
+  } else {
+    const myName = engine.seats[0]?.name || '我';
+    receiveChatMessage(myName, text, true);
+  }
+}
+
+function openChatPanel() {
+  chatPanel.classList.remove('hidden');
+  btnChatToggle.classList.add('active');
+  chatUnreadDot.classList.add('hidden');
+  renderChatHistory();
+}
+
+function closeChatPanel() {
+  chatPanel.classList.add('hidden');
+  btnChatToggle.classList.remove('active');
 }
 
 // ==================== 引擎与网络初始化 ====================
@@ -192,9 +297,10 @@ function handleHostReceive(peerId, msg) {
     if (!res.ok) net.sendToPeer(peerId, { type: 'TOAST', message: res.reason });
   } else if (msg.type === 'CHAT') {
     const sender = engine.seats[seatIdx]?.name || '玩家';
-    const chatText = `${sender}: ${msg.text}`;
-    showToast(chatText, 3000);
-    net.broadcast({ type: 'TOAST', message: chatText });
+    const text = String(msg.text || '').trim().slice(0, 60);
+    if (!text) return;
+    receiveChatMessage(sender, text, false);
+    net.broadcast({ type: 'CHAT_MSG', sender, text, senderSeat: seatIdx });
   }
 }
 
@@ -209,6 +315,8 @@ function handleGuestReceive(msg) {
     applyStateSnapshot(msg.state, { type: 'WELCOME' });
   } else if (msg.type === 'STATE') {
     applyStateSnapshot(msg.state, { type: msg.event });
+  } else if (msg.type === 'CHAT_MSG') {
+    receiveChatMessage(msg.sender, msg.text, msg.senderSeat === mySeat);
   } else if (msg.type === 'TOAST') {
     showToast(msg.message, 3000);
   }
@@ -244,6 +352,9 @@ function leaveRoom() {
   mode = 'NONE';
   currentState = null;
   selectedCardIds.clear();
+  chatHistory = [];
+  closeChatPanel();
+  chatUnreadDot.classList.add('hidden');
 
   tableView.classList.add('hidden');
   waitingOverlay.classList.add('hidden');
@@ -276,7 +387,6 @@ function applyStateSnapshot(state, ev) {
     if (!myIds.has(id)) selectedCardIds.delete(id);
   }
 
-  // 音效与牌型触发
   if (ev?.type === 'BID') sound.bid();
   else if (ev?.type === 'PASS') sound.pass();
   else if (ev?.type === 'PLAY') {
@@ -303,7 +413,6 @@ function renderAll() {
   if (!currentState) return;
   const st = currentState;
 
-  // 1. 等待入座 vs 牌局 HUD
   if (st.phase === 'LOBBY') {
     waitingOverlay.classList.remove('hidden');
     tableHud.classList.add('hidden');
@@ -317,14 +426,12 @@ function renderAll() {
     renderBottomCards(st);
   }
 
-  // 2. 三个座位映射（逆时针：自己 -> 下家在右 -> 上家在左）
   const rightIdx = (mySeat + 1) % 3;
   const leftIdx = (mySeat + 2) % 3;
   renderOpponent('left', st.seats[leftIdx], leftIdx, st);
   renderOpponent('right', st.seats[rightIdx], rightIdx, st);
   renderSelf(st.seats[mySeat], mySeat, st);
 
-  // 3. 结算界面
   if (st.phase === 'GAME_OVER' && st.winnerInfo) {
     renderGameOver(st);
   } else {
@@ -439,7 +546,6 @@ function renderSelf(seat, seatIdx, st) {
   turnEl.textContent = st.phase === 'BIDDING' ? '轮到你叫分' : '轮到你出牌';
   box.classList.toggle('active-turn', isMyTurn);
 
-  // 叫分栏
   if (st.phase === 'BIDDING' && isMyTurn) {
     bidControls.classList.remove('hidden');
     bidControls.querySelectorAll('.bid-btn').forEach((btn) => {
@@ -450,7 +556,6 @@ function renderSelf(seat, seatIdx, st) {
     bidControls.classList.add('hidden');
   }
 
-  // 出牌栏
   if (st.phase === 'PLAYING' && isMyTurn) {
     playControls.classList.remove('hidden');
     const isLeading = !st.lastPlay || st.lastPlay.seat === seatIdx;
@@ -459,7 +564,6 @@ function renderSelf(seat, seatIdx, st) {
     playControls.classList.add('hidden');
   }
 
-  // 手牌渲染（移动端窄屏 > 11 张自动双行错落，宽屏自适应单行动态间距）
   renderSelfHand(st.myHand, st.landlordSeat === seatIdx);
 }
 
@@ -488,7 +592,6 @@ function renderSelfHand(hand, isLandlord) {
         cardEl.classList.add('selected');
       }
 
-      // 桌面端鼠标点击与拖拽多选
       cardEl.addEventListener('mousedown', (e) => {
         e.preventDefault();
         isDraggingCards = true;
@@ -501,7 +604,6 @@ function renderSelfHand(hand, isLandlord) {
         }
       });
 
-      // 移动端触摸点击与滑动连选
       cardEl.addEventListener('touchstart', (e) => {
         e.preventDefault();
         isDraggingCards = true;
@@ -529,7 +631,6 @@ function computeRowOverlap(count, vw) {
   return Math.round(step - cardW);
 }
 
-// 移动端手指滑过手牌连选支持
 selfHandEl.addEventListener('touchmove', (e) => {
   if (!isDraggingCards || !e.touches[0]) return;
   e.preventDefault();
@@ -816,21 +917,29 @@ $('btn-hint').addEventListener('click', () => {
   renderAll();
 });
 
-// 快捷聊天
-document.querySelectorAll('.emote-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const text = btn.dataset.msg;
-    if (mode === 'GUEST') {
-      net.sendToHost({ type: 'CHAT', text });
-    } else if (mode === 'HOST') {
-      const myName = engine.seats[0]?.name || '房主';
-      const full = `${myName}: ${text}`;
-      showToast(full, 3000);
-      net.broadcast({ type: 'TOAST', message: full });
-    } else {
-      showToast(`我: ${text}`, 2400);
-    }
+// 聊天面板事件
+btnChatToggle.addEventListener('click', () => {
+  if (chatPanel.classList.contains('hidden')) openChatPanel();
+  else closeChatPanel();
+});
+$('btn-chat-close').addEventListener('click', closeChatPanel);
+
+chatTabsEl.querySelectorAll('.chat-tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    activeChatTab = tab.dataset.tab;
+    chatTabsEl.querySelectorAll('.chat-tab').forEach((t) => {
+      t.classList.toggle('active', t.dataset.tab === activeChatTab);
+    });
+    renderChatPresets();
   });
+});
+
+chatForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = chatInput.value.trim();
+  if (!text) return;
+  sendChatText(text);
+  chatInput.value = '';
 });
 
 // 音效开关
@@ -897,5 +1006,6 @@ $('btn-reset-turn').addEventListener('click', () => {
     lobbyStatus.textContent = `已自动填入邀请房间号 ${roomFromUrl.toUpperCase()}，点击“加入房间”即可入座`;
   }
 
+  renderChatPresets();
   syncTurnBadge();
 })();
