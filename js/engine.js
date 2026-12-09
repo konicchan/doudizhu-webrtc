@@ -25,6 +25,7 @@ export class GameEngine {
     this.phase = 'LOBBY'; // LOBBY | BIDDING | PLAYING | GAME_OVER
     this.seats = [null, null, null]; // { index, name, isAI, peerId, score, hand, lastAction, bid }
     this.bottomCards = [];
+    this.playedCards = [];
     this.landlordSeat = -1;
     this.currentTurn = 0;
     this.bidStartSeat = 0;
@@ -108,6 +109,7 @@ export class GameEngine {
     this.seats[1].hand = sortCards(deck.slice(17, 34));
     this.seats[2].hand = sortCards(deck.slice(34, 51));
     this.bottomCards = sortCards(deck.slice(51, 54));
+    this.playedCards = [];
 
     for (const s of this.seats) {
       s.lastAction = null;
@@ -226,9 +228,11 @@ export class GameEngine {
 
     this._clearAiTimer();
 
-    // 移除手牌
+    // 移除手牌并记入已出牌历史（供 AI 记牌判断通天大牌）
     seat.hand = seat.hand.filter((c) => !idSet.has(c.id));
     const sortedPlayed = sortCards(chosen);
+    this.playedCards.push(...sortedPlayed);
+
     seat.lastAction = {
       type: 'PLAY',
       label: HAND_TYPE_LABELS[analysis.type] || '',
@@ -346,19 +350,36 @@ export class GameEngine {
         this.handleBid(seat.index, bid);
       } else if (this.phase === 'PLAYING') {
         const isLeading = !this.lastPlay || this.lastPlay.seat === seat.index;
-        const lastAnalysis = isLeading ? null : this.lastPlay.analysis;
         const isTeammateLast =
           !isLeading &&
           seat.index !== this.landlordSeat &&
           this.lastPlay.seat !== this.landlordSeat;
-        const chosen = decideAiPlay(seat.hand, lastAnalysis, isTeammateLast);
+
+        const aiContext = {
+          seatIndex: seat.index,
+          landlordSeat: this.landlordSeat,
+          isLandlord: seat.index === this.landlordSeat,
+          nextSeat: (seat.index + 1) % 3,
+          prevSeat: (seat.index + 2) % 3,
+          seatCardCounts: this.seats.map((s) => (s ? s.hand.length : 0)),
+          lastPlay: isLeading ? null : this.lastPlay,
+          isTeammateLast,
+          playedCards: this.playedCards,
+        };
+
+        const chosen = decideAiPlay(seat.hand, aiContext);
         if (chosen && chosen.length > 0) {
-          this.handlePlay(seat.index, chosen.map((c) => c.id));
+          const res = this.handlePlay(seat.index, chosen.map((c) => c.id));
+          if (!res.ok) {
+            // 兜底保护：若异常则尝试过牌或出最小单张
+            if (!isLeading) this.handlePass(seat.index);
+            else if (seat.hand.length > 0) this.handlePlay(seat.index, [seat.hand[seat.hand.length - 1].id]);
+          }
         } else {
           this.handlePass(seat.index);
         }
       }
-    }, 800);
+    }, 780);
   }
 
   /**
