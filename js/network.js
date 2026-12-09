@@ -13,11 +13,11 @@ export function generateRoomCode() {
   for (let i = 0; i < 4; i++) {
     code += chars[Math.floor(Math.random() * chars.length)];
   }
-  return `DDZ-${code}`;
+  return code;
 }
 
 function roomCodeToPeerId(roomCode) {
-  return PEER_PREFIX + roomCode.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+  return PEER_PREFIX + roomCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
 
 export class NetworkManager {
@@ -41,7 +41,7 @@ export class NetworkManager {
   createRoom(roomCode = generateRoomCode()) {
     this.destroy();
     this.isHost = true;
-    this.roomCode = roomCode.toUpperCase();
+    this.roomCode = roomCode.trim().toUpperCase();
     const peerId = roomCodeToPeerId(this.roomCode);
 
     return new Promise((resolve, reject) => {
@@ -79,7 +79,7 @@ export class NetworkManager {
   joinRoom(roomCode, playerName) {
     this.destroy();
     this.isHost = false;
-    this.roomCode = roomCode.trim().toUpperCase();
+    this.roomCode = roomCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
     const targetPeerId = roomCodeToPeerId(this.roomCode);
 
     return new Promise((resolve, reject) => {
