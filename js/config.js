@@ -1,23 +1,36 @@
 /**
  * WebRTC ICE / TURN 服务器配置
  *
- * 将你的 TURN 服务器信息填入 DEFAULT_ICE_SERVERS 即可让所有联机玩家默认生效。
- * 示例：
- * {
- *   urls: [
- *     'turn:your-turn-domain.com:3478',
- *     'turns:your-turn-domain.com:5349'
- *   ],
- *   username: 'your-username',
- *   credential: 'your-password'
- * }
+ * 已默认配置 Metered.ca STUN/TURN 中继服务器，所有联机玩家打开页面即自动生效。
+ * 如需临时覆盖，可点击页面右上角「⚙️ TURN」按钮在本地浏览器中修改。
  */
 
 export const DEFAULT_ICE_SERVERS = [
+  {
+    urls: 'stun:stun.relay.metered.ca:80',
+  },
+  {
+    urls: 'turn:global.relay.metered.ca:80',
+    username: 'faa6f5e8169d4cef43769775',
+    credential: '4/oqS1BQw8ImIc3G',
+  },
+  {
+    urls: 'turn:global.relay.metered.ca:80?transport=tcp',
+    username: 'faa6f5e8169d4cef43769775',
+    credential: '4/oqS1BQw8ImIc3G',
+  },
+  {
+    urls: 'turn:global.relay.metered.ca:443',
+    username: 'faa6f5e8169d4cef43769775',
+    credential: '4/oqS1BQw8ImIc3G',
+  },
+  {
+    urls: 'turns:global.relay.metered.ca:443?transport=tcp',
+    username: 'faa6f5e8169d4cef43769775',
+    credential: '4/oqS1BQw8ImIc3G',
+  },
   { urls: 'stun:stun.l.google.com:19302' },
-  { urls: 'stun:stun1.l.google.com:19302' },
   { urls: 'stun:stun.cloudflare.com:3478' },
-  // TODO: 在此处添加你的 TURN 服务器配置
 ];
 
 const STORAGE_KEY = 'ddz_custom_turn_config_v1';
