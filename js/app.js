@@ -13,6 +13,26 @@ import { GameEngine } from './engine.js';
 import { NetworkManager } from './network.js';
 import { sound } from './sound.js';
 
+// ==================== 预设聊天话术（自然、无表情包、带适度梗） ====================
+const CHAT_PRESETS = {
+  talk: [
+    '给个面子，让我过一张',
+    '队友别慌，我兜底',
+    '你先走，我管着呢',
+    '真打不动了，你来',
+    '这把牌顺得离谱',
+    '稍微等我思考两秒',
+  ],
+  taunt: [
+    '卡住了？是不是在憋大招',
+    '给阿姨倒一杯卡布奇诺',
+    '十七张牌你能秒我？',
+    '别藏了，炸弹快烂手里了',
+    '就这？我还以为王炸呢',
+    '你这牌打得我看不懂了',
+  ],
+};
+
 // ==================== DOM 引用 ====================
 const $ = (id) => document.getElementById(id);
 
@@ -45,15 +65,15 @@ const btnPass = $('btn-pass');
 const selfHandEl = $('self-hand');
 const centerBanner = $('center-banner');
 
-const btnChatToggle = $('btn-chat-toggle');
+const btnOpenChat = $('btn-open-chat');
 const chatUnreadDot = $('chat-unread-dot');
 const chatPanel = $('chat-panel');
+const btnCloseChat = $('btn-close-chat');
 const chatTabs = $('chat-tabs');
-const chatLog = $('chat-log');
+const chatLogEl = $('chat-log');
 const chatPresetsEl = $('chat-presets');
 const chatForm = $('chat-form');
 const chatInput = $('chat-input');
-const btnChatClose = $('btn-chat-close');
 
 const gameoverOverlay = $('gameover-overlay');
 const gameoverEmblem = $('gameover-emblem');
@@ -70,26 +90,6 @@ const turnForceRelayInput = $('turn-force-relay');
 
 const toastContainer = $('toast-container');
 
-// ==================== 预设发言（纯文字，自然带梗） ====================
-const CHAT_PRESETS = {
-  talk: [
-    '快点出牌，花儿都谢了',
-    '别急，我先捋捋牌',
-    '稳住，这把能翻',
-    '放着我来，你先过牌',
-    '手里没货了，靠你了兄弟',
-    '这手牌碎得没法看',
-  ],
-  taunt: [
-    '给阿姨倒一杯卡布奇诺',
-    '十七张牌你能秒我？',
-    '这牌打得，对面是自己人吧',
-    '别挣扎了，明牌算了',
-    '就这？我还以为憋着炸呢',
-    '谢谢老板送的春天',
-  ],
-};
-
 // ==================== 运行状态 ====================
 let mode = 'NONE'; // NONE | SOLO | HOST | GUEST
 let mySeat = 0;
@@ -99,14 +99,15 @@ let hintList = [];
 let hintCursor = 0;
 let lastBannerTs = 0;
 
-let activeChatTab = 'talk';
-let chatMessages = [];
-let lastChatSentAt = 0;
-
-// 鼠标与触控滑动多选状态
 let isDraggingCards = false;
 let dragSelectTargetState = true;
 let lastTouchedCardId = null;
+
+// 聊天状态
+let activeChatTab = 'talk';
+let chatMessages = [];
+let lastChatSendTs = 0;
+const bubbleTimers = { left: null, right: null, self: null };
 
 const peerToSeat = new Map();
 
@@ -141,17 +142,17 @@ function showBanner(text, isBombFx = false) {
   }, 1900);
 }
 
-// ==================== 聊天面板与消息收发 ====================
+// ==================== 聊天系统 ====================
 function renderChatPresets() {
   const list = CHAT_PRESETS[activeChatTab] || [];
   chatPresetsEl.innerHTML = '';
   for (const text of list) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'chat-preset-btn';
+    btn.className = 'preset-btn';
     btn.textContent = text;
     btn.addEventListener('click', () => {
-      sendChatText(text);
+      sendChatMessage(text);
       closeChatPanel();
     });
     chatPresetsEl.appendChild(btn);
@@ -159,46 +160,64 @@ function renderChatPresets() {
 }
 
 function renderChatLog() {
-  chatLog.innerHTML = '';
+  chatLogEl.innerHTML = '';
   if (chatMessages.length === 0) {
-    chatLog.innerHTML = '<div class="chat-log-empty">暂无消息，点下方快捷话术或直接打字发言</div>';
+    chatLogEl.innerHTML = '<div class="chat-empty">暂无消息，点下方快捷话术或直接打字</div>';
     return;
   }
-  for (const m of chatMessages) {
+  for (const item of chatMessages) {
     const row = document.createElement('div');
-    row.className = 'chat-log-item';
-    row.innerHTML = `<span class="chat-sender">${escapeHtml(m.sender)}：</span><span>${escapeHtml(m.text)}</span>`;
-    chatLog.appendChild(row);
+    row.className = `chat-log-item ${item.seat === mySeat ? 'mine' : ''}`;
+    row.innerHTML = `<span class="chat-sender">${escapeHtml(item.sender)}:</span><span>${escapeHtml(item.text)}</span>`;
+    chatLogEl.appendChild(row);
   }
-  chatLog.scrollTop = chatLog.scrollHeight;
+  chatLogEl.scrollTop = chatLogEl.scrollHeight;
 }
 
-function appendChatMessage(sender, text) {
-  chatMessages.push({ sender, text });
+function showSeatBubble(seatIdx, text) {
+  let side = 'self';
+  if (seatIdx !== mySeat) {
+    const rightIdx = (mySeat + 1) % 3;
+    side = seatIdx === rightIdx ? 'right' : 'left';
+  }
+  const el = $(`bubble-${side}`);
+  if (!el) return;
+  el.textContent = text;
+  el.classList.remove('hidden');
+  clearTimeout(bubbleTimers[side]);
+  bubbleTimers[side] = setTimeout(() => {
+    el.classList.add('hidden');
+  }, 3600);
+}
+
+function receiveChatMessage(seatIdx, sender, text) {
+  chatMessages.push({ seat: seatIdx, sender, text });
   if (chatMessages.length > 30) chatMessages.shift();
   renderChatLog();
-  showToast(`${sender}：${text}`, 3200);
-  if (chatPanel.classList.contains('hidden')) {
+  showSeatBubble(seatIdx, text);
+
+  if (chatPanel.classList.contains('hidden') && seatIdx !== mySeat) {
     chatUnreadDot.classList.remove('hidden');
   }
 }
 
-function sendChatText(rawText) {
+function sendChatMessage(rawText) {
   const text = String(rawText || '').trim().slice(0, 60);
   if (!text) return;
+
   const now = Date.now();
-  if (now - lastChatSentAt < 600) return;
-  lastChatSentAt = now;
+  if (now - lastChatSendTs < 500) return;
+  lastChatSendTs = now;
 
   if (mode === 'GUEST') {
     net.sendToHost({ type: 'CHAT', text });
   } else if (mode === 'HOST') {
     const sender = engine.seats[0]?.name || '房主';
-    appendChatMessage(sender, text);
-    net.broadcast({ type: 'CHAT_MSG', sender, text });
-  } else {
+    receiveChatMessage(0, sender, text);
+    net.broadcast({ type: 'CHAT_MSG', seat: 0, sender, text });
+  } else if (mode === 'SOLO') {
     const sender = engine.seats[0]?.name || '我';
-    appendChatMessage(sender, text);
+    receiveChatMessage(0, sender, text);
   }
 }
 
@@ -210,6 +229,18 @@ function openChatPanel() {
 
 function closeChatPanel() {
   chatPanel.classList.add('hidden');
+}
+
+function clearChatState() {
+  chatMessages = [];
+  closeChatPanel();
+  chatUnreadDot.classList.add('hidden');
+  ['left', 'right', 'self'].forEach((side) => {
+    clearTimeout(bubbleTimers[side]);
+    const el = $(`bubble-${side}`);
+    if (el) el.classList.add('hidden');
+  });
+  renderChatLog();
 }
 
 // ==================== 引擎与网络初始化 ====================
@@ -299,8 +330,8 @@ function handleHostReceive(peerId, msg) {
     const text = String(msg.text || '').trim().slice(0, 60);
     if (!text) return;
     const sender = engine.seats[seatIdx]?.name || '玩家';
-    appendChatMessage(sender, text);
-    net.broadcast({ type: 'CHAT_MSG', sender, text });
+    receiveChatMessage(seatIdx, sender, text);
+    net.broadcast({ type: 'CHAT_MSG', seat: seatIdx, sender, text });
   }
 }
 
@@ -316,7 +347,7 @@ function handleGuestReceive(msg) {
   } else if (msg.type === 'STATE') {
     applyStateSnapshot(msg.state, { type: msg.event });
   } else if (msg.type === 'CHAT_MSG') {
-    appendChatMessage(msg.sender || '玩家', msg.text || '');
+    receiveChatMessage(msg.seat, msg.sender, msg.text);
   } else if (msg.type === 'TOAST') {
     showToast(msg.message, 3000);
   }
@@ -333,6 +364,7 @@ function getNickname() {
 }
 
 function enterTableUI(roomCode) {
+  clearChatState();
   lobbyView.classList.add('hidden');
   tableView.classList.remove('hidden');
   btnLeave.classList.remove('hidden');
@@ -349,13 +381,10 @@ function leaveRoom() {
   net.destroy();
   peerToSeat.clear();
   engine.resetAll();
+  clearChatState();
   mode = 'NONE';
   currentState = null;
   selectedCardIds.clear();
-  chatMessages = [];
-  closeChatPanel();
-  chatUnreadDot.classList.add('hidden');
-  renderChatLog();
 
   tableView.classList.add('hidden');
   waitingOverlay.classList.add('hidden');
@@ -842,7 +871,6 @@ btnNextRound.addEventListener('click', () => {
   }
 });
 
-// 叫分按钮
 bidControls.querySelectorAll('.bid-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     const val = Number(btn.dataset.bid);
@@ -854,7 +882,6 @@ bidControls.querySelectorAll('.bid-btn').forEach((btn) => {
   });
 });
 
-// 出牌按钮
 $('btn-play').addEventListener('click', () => {
   if (!currentState) return;
   const ids = Array.from(selectedCardIds);
@@ -882,7 +909,6 @@ $('btn-play').addEventListener('click', () => {
   }
 });
 
-// 不出按钮
 btnPass.addEventListener('click', () => {
   selectedCardIds.clear();
   if (mode === 'GUEST') {
@@ -893,13 +919,11 @@ btnPass.addEventListener('click', () => {
   }
 });
 
-// 重选按钮
 $('btn-clear').addEventListener('click', () => {
   selectedCardIds.clear();
   renderAll();
 });
 
-// 提示按钮
 $('btn-hint').addEventListener('click', () => {
   if (!currentState) return;
   if (hintList.length === 0) {
@@ -918,14 +942,14 @@ $('btn-hint').addEventListener('click', () => {
   renderAll();
 });
 
-// 聊天面板呼出与事件
-btnChatToggle.addEventListener('click', (e) => {
+// 聊天面板事件
+btnOpenChat.addEventListener('click', (e) => {
   e.stopPropagation();
   if (chatPanel.classList.contains('hidden')) openChatPanel();
   else closeChatPanel();
 });
 
-btnChatClose.addEventListener('click', closeChatPanel);
+btnCloseChat.addEventListener('click', closeChatPanel);
 
 chatTabs.querySelectorAll('.chat-tab').forEach((tab) => {
   tab.addEventListener('click', () => {
@@ -941,20 +965,19 @@ chatForm.addEventListener('submit', (e) => {
   e.preventDefault();
   const val = chatInput.value.trim();
   if (!val) return;
-  sendChatText(val);
+  sendChatMessage(val);
   chatInput.value = '';
   closeChatPanel();
 });
 
 document.addEventListener('click', (e) => {
   if (!chatPanel.classList.contains('hidden')) {
-    if (!chatPanel.contains(e.target) && !btnChatToggle.contains(e.target)) {
+    if (!chatPanel.contains(e.target) && !btnOpenChat.contains(e.target)) {
       closeChatPanel();
     }
   }
 });
 
-// 音效开关
 btnSound.addEventListener('click', () => {
   sound.enabled = !sound.enabled;
   btnSound.textContent = sound.enabled ? '🔊' : '🔇';

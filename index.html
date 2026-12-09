@@ -120,7 +120,7 @@
             分享邀请链接或房间号给两位好友，也可直接由 AI 补位开局。
           </p>
           <div class="waiting-invite-bar">
-            <button id="btn-copy-invite" class="btn accent full-width">一键复制邀请链接</button>
+            <button id="btn-copy-invite" class="btn accent full-width">📋 一键复制邀请链接</button>
           </div>
           <div id="seat-list" class="seat-list"></div>
           <div id="host-controls" class="host-controls hidden">
@@ -157,6 +157,7 @@
               <span class="card-count-badge" id="left-count">0</span>
             </div>
           </div>
+          <div class="chat-bubble left hidden" id="bubble-left"></div>
           <div class="turn-indicator hidden" id="left-turn">思考中...</div>
           <div class="played-zone left-played" id="left-played"></div>
         </section>
@@ -185,6 +186,7 @@
               <span class="card-count-badge" id="right-count">0</span>
             </div>
           </div>
+          <div class="chat-bubble right hidden" id="bubble-right"></div>
           <div class="turn-indicator hidden" id="right-turn">思考中...</div>
           <div class="played-zone right-played" id="right-played"></div>
         </section>
@@ -195,6 +197,7 @@
 
       <!-- 底部玩家 (自己) -->
       <section class="seat seat-bottom" id="seat-bottom">
+        <div class="chat-bubble self hidden" id="bubble-self"></div>
         <div class="played-zone self-played" id="self-played"></div>
 
         <!-- 叫分控制栏 -->
@@ -236,31 +239,32 @@
 
           <div class="turn-indicator hidden" id="self-turn">轮到你出牌</div>
 
-          <button id="btn-chat-toggle" class="chat-trigger" title="打开聊天与快捷发言">
-            发言<span id="chat-unread-dot" class="unread-dot hidden"></span>
+          <button id="btn-open-chat" class="chat-trigger-btn" title="打开牌桌聊天">
+            <span>聊天</span>
+            <span id="chat-unread-dot" class="unread-dot hidden"></span>
           </button>
         </div>
       </section>
 
-      <!-- 悬浮聊天面板（点击「发言」呼出） -->
-      <div id="chat-panel" class="chat-panel hidden" role="dialog" aria-label="牌桌发言">
+      <!-- 可呼出的牌桌聊天浮层（仅文字，不占牌桌空间） -->
+      <div id="chat-panel" class="chat-panel hidden" role="dialog" aria-label="牌桌聊天">
         <div class="chat-panel-header">
-          <span class="chat-panel-title">牌桌发言</span>
+          <span class="chat-panel-title">牌桌消息</span>
           <div class="chat-tabs" id="chat-tabs">
             <button type="button" class="chat-tab active" data-tab="talk">交流</button>
             <button type="button" class="chat-tab" data-tab="taunt">嘲讽</button>
           </div>
-          <button type="button" id="btn-chat-close" class="chat-close" title="关闭">×</button>
+          <button type="button" id="btn-close-chat" class="chat-close-btn" aria-label="关闭聊天">×</button>
         </div>
 
         <div id="chat-log" class="chat-log">
-          <div class="chat-log-empty">暂无消息，点下方快捷话术或直接打字发言</div>
+          <div class="chat-empty">暂无消息，点下方快捷话术或直接打字</div>
         </div>
 
         <div id="chat-presets" class="chat-presets"></div>
 
         <form id="chat-form" class="chat-input-row" autocomplete="off">
-          <input id="chat-input" type="text" maxlength="60" placeholder="打字发言..." />
+          <input id="chat-input" type="text" maxlength="60" placeholder="输入消息，回车发送..." />
           <button type="submit" class="btn primary chat-send-btn">发送</button>
         </form>
       </div>
