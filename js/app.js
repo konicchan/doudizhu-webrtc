@@ -48,11 +48,12 @@ const centerBanner = $('center-banner');
 const btnChatToggle = $('btn-chat-toggle');
 const chatUnreadDot = $('chat-unread-dot');
 const chatPanel = $('chat-panel');
-const chatTabsEl = $('chat-tabs');
-const chatMessagesEl = $('chat-messages');
+const chatTabs = $('chat-tabs');
+const chatLog = $('chat-log');
 const chatPresetsEl = $('chat-presets');
 const chatForm = $('chat-form');
 const chatInput = $('chat-input');
+const btnChatClose = $('btn-chat-close');
 
 const gameoverOverlay = $('gameover-overlay');
 const gameoverEmblem = $('gameover-emblem');
@@ -69,23 +70,23 @@ const turnForceRelayInput = $('turn-force-relay');
 
 const toastContainer = $('toast-container');
 
-// ==================== 预设消息（纯文字，自然带梗） ====================
+// ==================== 预设发言（纯文字，自然带梗） ====================
 const CHAT_PRESETS = {
   talk: [
-    '快点出啊，花都谢了',
-    '这把稳了，别慌',
-    '你先走，我垫后',
-    '我牌挺烂的，全靠你了',
-    '给个机会，让我过一张',
-    '配合挺丝滑啊',
+    '快点出牌，花儿都谢了',
+    '别急，我先捋捋牌',
+    '稳住，这把能翻',
+    '放着我来，你先过牌',
+    '手里没货了，靠你了兄弟',
+    '这手牌碎得没法看',
   ],
   taunt: [
-    '就这？还敢抢地主？',
-    '不会吧不会吧，真要被春天了？',
-    '手里憋着炸弹呢吧，赶紧交了',
     '给阿姨倒一杯卡布奇诺',
-    '你这牌打得，我奶来都比你强',
-    '别想了，怎么出都是输',
+    '十七张牌你能秒我？',
+    '这牌打得，对面是自己人吧',
+    '别挣扎了，明牌算了',
+    '就这？我还以为憋着炸呢',
+    '谢谢老板送的春天',
   ],
 };
 
@@ -99,7 +100,8 @@ let hintCursor = 0;
 let lastBannerTs = 0;
 
 let activeChatTab = 'talk';
-let chatHistory = [];
+let chatMessages = [];
+let lastChatSentAt = 0;
 
 // 鼠标与触控滑动多选状态
 let isDraggingCards = false;
@@ -109,7 +111,7 @@ let lastTouchedCardId = null;
 const peerToSeat = new Map();
 
 // ==================== Toast & 特效 ====================
-function showToast(msg, duration = 2800) {
+function showToast(msg, duration = 2600) {
   const el = document.createElement('div');
   el.className = 'toast';
   el.textContent = msg;
@@ -139,47 +141,44 @@ function showBanner(text, isBombFx = false) {
   }, 1900);
 }
 
-// ==================== 聊天逻辑 ====================
+// ==================== 聊天面板与消息收发 ====================
 function renderChatPresets() {
-  chatPresetsEl.innerHTML = '';
   const list = CHAT_PRESETS[activeChatTab] || [];
+  chatPresetsEl.innerHTML = '';
   for (const text of list) {
-    const chip = document.createElement('button');
-    chip.type = 'button';
-    chip.className = 'preset-chip';
-    chip.textContent = text;
-    chip.addEventListener('click', () => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'chat-preset-btn';
+    btn.textContent = text;
+    btn.addEventListener('click', () => {
       sendChatText(text);
       closeChatPanel();
     });
-    chatPresetsEl.appendChild(chip);
+    chatPresetsEl.appendChild(btn);
   }
 }
 
-function renderChatHistory() {
-  chatMessagesEl.innerHTML = '';
-  if (chatHistory.length === 0) {
-    chatMessagesEl.innerHTML = '<div class="chat-empty">还没有消息，发一句活跃下气氛</div>';
+function renderChatLog() {
+  chatLog.innerHTML = '';
+  if (chatMessages.length === 0) {
+    chatLog.innerHTML = '<div class="chat-log-empty">暂无消息，点下方快捷话术或直接打字发言</div>';
     return;
   }
-  for (const item of chatHistory) {
+  for (const m of chatMessages) {
     const row = document.createElement('div');
-    row.className = 'chat-msg-item';
-    row.innerHTML = `<span class="chat-sender">${escapeHtml(item.sender)}:</span>${escapeHtml(item.text)}`;
-    chatMessagesEl.appendChild(row);
+    row.className = 'chat-log-item';
+    row.innerHTML = `<span class="chat-sender">${escapeHtml(m.sender)}：</span><span>${escapeHtml(m.text)}</span>`;
+    chatLog.appendChild(row);
   }
-  chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+  chatLog.scrollTop = chatLog.scrollHeight;
 }
 
-function receiveChatMessage(sender, text, isFromSelf = false) {
-  const clean = String(text || '').trim().slice(0, 60);
-  if (!clean) return;
-  chatHistory.push({ sender, text: clean });
-  if (chatHistory.length > 50) chatHistory.shift();
-  renderChatHistory();
-  showToast(`${sender}: ${clean}`, 3200);
-
-  if (!isFromSelf && chatPanel.classList.contains('hidden')) {
+function appendChatMessage(sender, text) {
+  chatMessages.push({ sender, text });
+  if (chatMessages.length > 30) chatMessages.shift();
+  renderChatLog();
+  showToast(`${sender}：${text}`, 3200);
+  if (chatPanel.classList.contains('hidden')) {
     chatUnreadDot.classList.remove('hidden');
   }
 }
@@ -187,29 +186,30 @@ function receiveChatMessage(sender, text, isFromSelf = false) {
 function sendChatText(rawText) {
   const text = String(rawText || '').trim().slice(0, 60);
   if (!text) return;
+  const now = Date.now();
+  if (now - lastChatSentAt < 600) return;
+  lastChatSentAt = now;
 
   if (mode === 'GUEST') {
     net.sendToHost({ type: 'CHAT', text });
   } else if (mode === 'HOST') {
-    const myName = engine.seats[0]?.name || '房主';
-    receiveChatMessage(myName, text, true);
-    net.broadcast({ type: 'CHAT_MSG', sender: myName, text });
+    const sender = engine.seats[0]?.name || '房主';
+    appendChatMessage(sender, text);
+    net.broadcast({ type: 'CHAT_MSG', sender, text });
   } else {
-    const myName = engine.seats[0]?.name || '我';
-    receiveChatMessage(myName, text, true);
+    const sender = engine.seats[0]?.name || '我';
+    appendChatMessage(sender, text);
   }
 }
 
 function openChatPanel() {
   chatPanel.classList.remove('hidden');
-  btnChatToggle.classList.add('active');
   chatUnreadDot.classList.add('hidden');
-  renderChatHistory();
+  renderChatLog();
 }
 
 function closeChatPanel() {
   chatPanel.classList.add('hidden');
-  btnChatToggle.classList.remove('active');
 }
 
 // ==================== 引擎与网络初始化 ====================
@@ -296,11 +296,11 @@ function handleHostReceive(peerId, msg) {
     const res = engine.handlePass(seatIdx);
     if (!res.ok) net.sendToPeer(peerId, { type: 'TOAST', message: res.reason });
   } else if (msg.type === 'CHAT') {
-    const sender = engine.seats[seatIdx]?.name || '玩家';
     const text = String(msg.text || '').trim().slice(0, 60);
     if (!text) return;
-    receiveChatMessage(sender, text, false);
-    net.broadcast({ type: 'CHAT_MSG', sender, text, senderSeat: seatIdx });
+    const sender = engine.seats[seatIdx]?.name || '玩家';
+    appendChatMessage(sender, text);
+    net.broadcast({ type: 'CHAT_MSG', sender, text });
   }
 }
 
@@ -316,7 +316,7 @@ function handleGuestReceive(msg) {
   } else if (msg.type === 'STATE') {
     applyStateSnapshot(msg.state, { type: msg.event });
   } else if (msg.type === 'CHAT_MSG') {
-    receiveChatMessage(msg.sender, msg.text, msg.senderSeat === mySeat);
+    appendChatMessage(msg.sender || '玩家', msg.text || '');
   } else if (msg.type === 'TOAST') {
     showToast(msg.message, 3000);
   }
@@ -352,9 +352,10 @@ function leaveRoom() {
   mode = 'NONE';
   currentState = null;
   selectedCardIds.clear();
-  chatHistory = [];
+  chatMessages = [];
   closeChatPanel();
   chatUnreadDot.classList.add('hidden');
+  renderChatLog();
 
   tableView.classList.add('hidden');
   waitingOverlay.classList.add('hidden');
@@ -917,17 +918,19 @@ $('btn-hint').addEventListener('click', () => {
   renderAll();
 });
 
-// 聊天面板事件
-btnChatToggle.addEventListener('click', () => {
+// 聊天面板呼出与事件
+btnChatToggle.addEventListener('click', (e) => {
+  e.stopPropagation();
   if (chatPanel.classList.contains('hidden')) openChatPanel();
   else closeChatPanel();
 });
-$('btn-chat-close').addEventListener('click', closeChatPanel);
 
-chatTabsEl.querySelectorAll('.chat-tab').forEach((tab) => {
+btnChatClose.addEventListener('click', closeChatPanel);
+
+chatTabs.querySelectorAll('.chat-tab').forEach((tab) => {
   tab.addEventListener('click', () => {
     activeChatTab = tab.dataset.tab;
-    chatTabsEl.querySelectorAll('.chat-tab').forEach((t) => {
+    chatTabs.querySelectorAll('.chat-tab').forEach((t) => {
       t.classList.toggle('active', t.dataset.tab === activeChatTab);
     });
     renderChatPresets();
@@ -936,10 +939,19 @@ chatTabsEl.querySelectorAll('.chat-tab').forEach((tab) => {
 
 chatForm.addEventListener('submit', (e) => {
   e.preventDefault();
-  const text = chatInput.value.trim();
-  if (!text) return;
-  sendChatText(text);
+  const val = chatInput.value.trim();
+  if (!val) return;
+  sendChatText(val);
   chatInput.value = '';
+  closeChatPanel();
+});
+
+document.addEventListener('click', (e) => {
+  if (!chatPanel.classList.contains('hidden')) {
+    if (!chatPanel.contains(e.target) && !btnChatToggle.contains(e.target)) {
+      closeChatPanel();
+    }
+  }
 });
 
 // 音效开关

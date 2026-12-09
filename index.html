@@ -120,7 +120,7 @@
             分享邀请链接或房间号给两位好友，也可直接由 AI 补位开局。
           </p>
           <div class="waiting-invite-bar">
-            <button id="btn-copy-invite" class="btn accent full-width">📋 一键复制邀请链接</button>
+            <button id="btn-copy-invite" class="btn accent full-width">一键复制邀请链接</button>
           </div>
           <div id="seat-list" class="seat-list"></div>
           <div id="host-controls" class="host-controls hidden">
@@ -236,32 +236,34 @@
 
           <div class="turn-indicator hidden" id="self-turn">轮到你出牌</div>
 
-          <button id="btn-chat-toggle" class="tool-pill chat-trigger" title="打开牌桌聊天">
-            聊天
-            <span id="chat-unread-dot" class="unread-dot hidden"></span>
+          <button id="btn-chat-toggle" class="chat-trigger" title="打开聊天与快捷发言">
+            发言<span id="chat-unread-dot" class="unread-dot hidden"></span>
           </button>
         </div>
       </section>
 
-      <!-- 折叠式聊天面板（点击「聊天」按钮呼出） -->
-      <aside id="chat-panel" class="chat-panel hidden" aria-label="牌桌聊天">
-        <div class="chat-header">
-          <span class="chat-title">牌桌聊天</span>
+      <!-- 悬浮聊天面板（点击「发言」呼出） -->
+      <div id="chat-panel" class="chat-panel hidden" role="dialog" aria-label="牌桌发言">
+        <div class="chat-panel-header">
+          <span class="chat-panel-title">牌桌发言</span>
           <div class="chat-tabs" id="chat-tabs">
             <button type="button" class="chat-tab active" data-tab="talk">交流</button>
             <button type="button" class="chat-tab" data-tab="taunt">嘲讽</button>
           </div>
-          <button id="btn-chat-close" class="chat-close" title="收起">×</button>
+          <button type="button" id="btn-chat-close" class="chat-close" title="关闭">×</button>
         </div>
-        <div id="chat-messages" class="chat-messages">
-          <div class="chat-empty">还没有消息，发一句活跃下气氛</div>
+
+        <div id="chat-log" class="chat-log">
+          <div class="chat-log-empty">暂无消息，点下方快捷话术或直接打字发言</div>
         </div>
+
         <div id="chat-presets" class="chat-presets"></div>
+
         <form id="chat-form" class="chat-input-row" autocomplete="off">
-          <input id="chat-input" type="text" maxlength="60" placeholder="打字发消息..." />
+          <input id="chat-input" type="text" maxlength="60" placeholder="打字发言..." />
           <button type="submit" class="btn primary chat-send-btn">发送</button>
         </form>
-      </aside>
+      </div>
 
       <!-- 结算弹窗 -->
       <div id="gameover-overlay" class="modal-overlay hidden">
