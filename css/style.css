@@ -21,6 +21,8 @@
   --card-w: 78px;
   --card-h: 112px;
   --card-radius: 10px;
+  --group-card-w: 62px;
+  --group-card-h: 88px;
   --played-w: 56px;
   --played-h: 80px;
 }
@@ -808,31 +810,6 @@ html, body {
   50% { opacity: 0.75; transform: translateY(-1px); }
 }
 
-/* ==================== 牌桌聊天气泡 ==================== */
-.chat-bubble {
-  max-width: 240px;
-  padding: 7px 13px;
-  border-radius: 14px;
-  background: rgba(7, 24, 18, 0.94);
-  border: 1px solid var(--gold-line-strong);
-  color: var(--text);
-  font-size: 12.5px;
-  font-weight: 500;
-  line-height: 1.4;
-  word-break: break-word;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
-  animation: playPop 0.2s ease-out;
-  z-index: 16;
-  pointer-events: none;
-}
-.chat-bubble.left { border-top-left-radius: 4px; }
-.chat-bubble.right { border-top-right-radius: 4px; text-align: right; }
-.chat-bubble.self {
-  border-color: var(--gold-bright);
-  color: var(--gold-bright);
-  margin-bottom: -2px;
-}
-
 /* ==================== 出牌展示区 ==================== */
 .played-zone {
   min-height: 82px;
@@ -922,13 +899,46 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
   margin-top: 2px;
 }
 
-/* 聊天呼出按钮（紧凑不占空间） */
-.chat-trigger-btn {
+.hand-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tool-pill {
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(7, 25, 18, 0.84);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.tool-pill:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.32);
+}
+.tool-pill.gold {
+  border-color: var(--gold-line-strong);
+  color: var(--gold-bright);
+  background: rgba(230, 191, 103, 0.14);
+}
+.tool-pill.gold.ready {
+  background: linear-gradient(180deg, rgba(250, 224, 148, 0.28), rgba(224, 168, 62, 0.2));
+  box-shadow: 0 0 12px rgba(230, 191, 103, 0.32);
+}
+
+/* ==================== 紧凑发言按钮与悬浮聊天面板 ==================== */
+.chat-trigger {
   position: relative;
   height: 34px;
   padding: 0 14px;
@@ -938,25 +948,24 @@ html, body {
   color: var(--gold-bright);
   font-size: 12.5px;
   font-weight: 700;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.6px;
   cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   transition: background 0.15s, transform 0.12s;
 }
-.chat-trigger-btn:hover { background: rgba(230, 191, 103, 0.18); }
-.chat-trigger-btn:active { transform: scale(0.96); }
+.chat-trigger:hover { background: rgba(230, 191, 103, 0.2); }
+.chat-trigger:active { transform: scale(0.96); }
 
 .unread-dot {
-  width: 7px;
-  height: 7px;
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: #ef4444;
-  box-shadow: 0 0 6px #ef4444;
+  border: 1.5px solid #062117;
 }
 
-/* ==================== 可呼出的聊天面板 ==================== */
 .chat-panel {
   position: fixed;
   right: 18px;
@@ -966,14 +975,13 @@ html, body {
   background: linear-gradient(165deg, rgba(10, 32, 23, 0.96) 0%, rgba(5, 18, 13, 0.98) 100%);
   border: 1px solid var(--gold-line-strong);
   border-radius: 18px;
-  padding: 12px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(252, 227, 154, 0.22);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   z-index: 42;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  overflow: hidden;
   animation: modalIn 0.18s ease-out;
 }
 
@@ -982,118 +990,112 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(230, 191, 103, 0.16);
 }
-
 .chat-panel-title {
   font-size: 13px;
   font-weight: 700;
   color: var(--gold-bright);
-  letter-spacing: 0.4px;
 }
 
 .chat-tabs {
   display: inline-flex;
-  background: rgba(2, 10, 7, 0.65);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 999px;
   padding: 2px;
   gap: 2px;
 }
-
 .chat-tab {
   border: none;
   background: transparent;
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-  padding: 4px 12px;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 11px;
   border-radius: 999px;
   cursor: pointer;
   transition: all 0.15s;
 }
 .chat-tab.active {
-  background: linear-gradient(180deg, #fae094, #d99d34);
-  color: #1c1203;
+  background: rgba(230, 191, 103, 0.24);
+  color: var(--gold-bright);
 }
 
-.chat-close-btn {
+.chat-close {
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.06);
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
   color: var(--text-soft);
   font-size: 16px;
   line-height: 1;
   cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
 }
-.chat-close-btn:hover { background: rgba(255, 255, 255, 0.15); color: #fff; }
+.chat-close:hover { background: rgba(255, 255, 255, 0.18); color: #fff; }
 
 .chat-log {
   max-height: 108px;
-  min-height: 54px;
   overflow-y: auto;
-  padding: 8px 10px;
-  border-radius: 12px;
-  background: rgba(2, 11, 8, 0.52);
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 8px 12px;
   display: flex;
   flex-direction: column;
   gap: 5px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(2, 10, 7, 0.35);
 }
-
-.chat-empty {
-  color: var(--muted);
+.chat-log-empty {
   font-size: 11.5px;
+  color: var(--muted);
   text-align: center;
   padding: 10px 0;
 }
-
 .chat-log-item {
   font-size: 12px;
   line-height: 1.4;
-  color: #e5ece8;
+  color: var(--text);
   word-break: break-word;
 }
 .chat-log-item .chat-sender {
-  font-weight: 700;
   color: var(--gold);
-  margin-right: 5px;
-}
-.chat-log-item.mine .chat-sender {
-  color: #7dd3fc;
+  font-weight: 700;
+  margin-right: 4px;
 }
 
 .chat-presets {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px;
+  max-height: 176px;
+  overflow-y: auto;
 }
-
-.preset-btn {
-  padding: 7px 9px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.055);
-  color: #eef4f0;
-  font-size: 12px;
-  line-height: 1.3;
+.chat-preset-btn {
+  width: 100%;
   text-align: left;
+  padding: 7px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--text);
+  font-size: 12.5px;
   cursor: pointer;
-  transition: background 0.14s, border-color 0.14s, transform 0.1s;
+  transition: background 0.14s, border-color 0.14s;
 }
-.preset-btn:hover {
+.chat-preset-btn:hover {
   background: rgba(230, 191, 103, 0.15);
   border-color: var(--gold-line-strong);
+  color: var(--gold-bright);
 }
-.preset-btn:active { transform: scale(0.97); }
 
 .chat-input-row {
   display: flex;
-  gap: 6px;
+  gap: 7px;
+  padding: 9px 12px 11px;
+  border-top: 1px solid rgba(230, 191, 103, 0.16);
+  background: rgba(4, 15, 11, 0.72);
 }
 .chat-input-row input {
   flex: 1;
@@ -1108,9 +1110,7 @@ html, body {
   user-select: text;
   -webkit-user-select: text;
 }
-.chat-input-row input:focus {
-  border-color: var(--gold);
-}
+.chat-input-row input:focus { border-color: var(--gold); }
 .chat-send-btn {
   padding: 0 14px;
   border-radius: 10px;
@@ -1219,15 +1219,128 @@ html, body {
   letter-spacing: 0.3px;
 }
 
+/* ==================== 手牌区与左侧自定义理牌列 ==================== */
 .hand-container {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
   width: 100%;
-  padding: 22px 8px 4px;
+  padding: 20px 8px 4px;
   min-height: 138px;
   touch-action: none;
+}
+
+.hand-board-split {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 1120px;
+  overflow-x: auto;
+  padding: 4px 4px 2px;
+}
+
+.custom-groups-zone {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.custom-group-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: rgba(6, 22, 15, 0.56);
+  border: 1px solid rgba(230, 191, 103, 0.34);
+  border-radius: 10px;
+  padding: 3px 3px 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
+}
+
+.group-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 3px;
+  margin-bottom: 3px;
+}
+
+.group-type-btn {
+  flex: 1;
+  border: none;
+  border-radius: 6px;
+  background: rgba(230, 191, 103, 0.2);
+  color: var(--gold-bright);
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s;
+}
+.group-type-btn:hover {
+  background: rgba(230, 191, 103, 0.36);
+}
+
+.group-ungroup-btn {
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-soft);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.group-ungroup-btn:hover {
+  background: rgba(220, 38, 38, 0.45);
+  color: #fff;
+}
+
+.custom-group-col .card {
+  width: var(--group-card-w);
+  height: var(--group-card-h);
+  border-radius: 7px;
+  margin-top: var(--group-stack-y, -60px);
+}
+.custom-group-col .card:first-of-type {
+  margin-top: 0;
+}
+.custom-group-col .card .card-corner { top: 3px; left: 5px; }
+.custom-group-col .card .card-rank { font-size: 14px; }
+.custom-group-col .card .card-suit { font-size: 11px; margin-top: 1px; }
+.custom-group-col .card .card-center-suit { font-size: 22px; bottom: 5px; right: 6px; }
+.custom-group-col .card.joker-small .card-rank,
+.custom-group-col .card.joker-big .card-rank { font-size: 10.5px; letter-spacing: 1px; }
+.custom-group-col .card.selected {
+  transform: translateY(-6px);
+  border: 2px solid #f59e0b;
+  box-shadow: 0 0 0 2px rgba(252, 227, 154, 0.8), 0 6px 14px rgba(0, 0, 0, 0.5);
+  z-index: 4;
+}
+
+.groups-divider {
+  width: 1.5px;
+  align-self: stretch;
+  min-height: 86px;
+  background: linear-gradient(180deg, transparent 0%, rgba(230, 191, 103, 0.42) 50%, transparent 100%);
+  flex-shrink: 0;
+}
+
+.ungrouped-hand-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
 }
 
 .hand-row {
@@ -1263,6 +1376,7 @@ html, body {
     0 0 0 2px rgba(252, 227, 154, 0.72);
 }
 
+/* 桌面上已打出的牌 */
 .card.played {
   width: var(--played-w);
   height: var(--played-h);
@@ -1403,7 +1517,7 @@ html, body {
   justify-content: space-between;
   padding: 11px 14px;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.09);
   font-size: 14px;
 }
@@ -1544,6 +1658,8 @@ html, body {
     --card-w: 64px;
     --card-h: 94px;
     --card-radius: 8px;
+    --group-card-w: 48px;
+    --group-card-h: 68px;
     --played-w: 44px;
     --played-h: 64px;
   }
@@ -1610,9 +1726,16 @@ html, body {
   .card.joker-big .card-rank { font-size: 11px; letter-spacing: 1px; }
 
   .hand-container {
-    padding: 18px 4px 2px;
+    padding: 16px 4px 2px;
     min-height: 116px;
   }
+  .hand-board-split {
+    gap: 6px;
+    justify-content: flex-start;
+  }
+  .custom-group-col .card .card-rank { font-size: 12px; }
+  .custom-group-col .card .card-suit { font-size: 10px; }
+  .custom-group-col .card .card-center-suit { font-size: 17px; bottom: 4px; right: 4px; }
   .hand-row.row-bottom {
     margin-top: -42px;
   }
@@ -1627,18 +1750,13 @@ html, body {
   }
 
   .self-bar { gap: 8px; }
+  .tool-pill, .chat-trigger { height: 31px; padding: 0 11px; font-size: 12px; }
   .chat-panel {
-    left: 10px;
-    right: 10px;
+    left: 12px;
+    right: 12px;
     bottom: 62px;
     width: auto;
   }
-  .chat-bubble {
-    max-width: 170px;
-    font-size: 11.5px;
-    padding: 5px 10px;
-  }
-
   .center-banner {
     font-size: 18px;
     padding: 10px 24px;
